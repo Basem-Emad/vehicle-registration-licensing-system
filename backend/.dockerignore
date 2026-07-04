@@ -1,0 +1,10 @@
+target/
+.git
+.gitignore
+.idea/
+*.iml
+.vscode/
+logs/
+.env
+.env.local
+node_modules/
