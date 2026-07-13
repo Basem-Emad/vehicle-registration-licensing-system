@@ -1,0 +1,282 @@
+/* =====================================================
+   VRLS – Vehicle Registration & Licensing System
+   Global Stylesheet
+   ===================================================== */
+
+/* Reset & Base */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --primary:       #1a73e8;
+  --primary-dark:  #1557b0;
+  --primary-light: #e8f0fe;
+  --success:       #34a853;
+  --success-light: #e6f4ea;
+  --danger:        #ea4335;
+  --danger-light:  #fce8e6;
+  --warning:       #fbbc05;
+  --warning-light: #fef7e0;
+  --info:          #4285f4;
+  --info-light:    #e8f0fe;
+  --gray:          #5f6368;
+  --gray-light:    #f1f3f4;
+  --border:        #dadce0;
+  --dark:          #202124;
+  --white:         #ffffff;
+  --shadow-sm:     0 1px 2px rgba(0,0,0,.1);
+  --shadow:        0 1px 3px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.24);
+  --shadow-md:     0 4px 6px rgba(0,0,0,.1), 0 2px 4px rgba(0,0,0,.06);
+  --radius:        8px;
+  --radius-sm:     4px;
+}
+
+body {
+  font-family: 'Google Sans', Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  background: #f8f9fa;
+  color: var(--dark);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Typography ─────────────────────────────────── */
+h1, h2, h3, h4 { font-weight: 500; color: var(--dark); }
+a { color: var(--primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code {
+  background: var(--gray-light); padding: 2px 6px;
+  border-radius: 3px; font-family: 'Courier New', monospace; font-size: 12px;
+}
+
+/* ── Page Layout ─────────────────────────────────── */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.page-title { font-size: 22px; font-weight: 400; color: var(--dark); }
+
+/* ── Cards ─────────────────────────────────────── */
+.card {
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.card-title { font-size: 16px; font-weight: 500; }
+
+/* ── Buttons ─────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.2s, box-shadow 0.2s, opacity 0.2s;
+  line-height: 1;
+}
+.btn:hover { text-decoration: none; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; pointer-events: none; }
+
+.btn-primary   { background: var(--primary);  color: #fff; }
+.btn-primary:hover { background: var(--primary-dark); }
+
+.btn-success   { background: var(--success);  color: #fff; }
+.btn-success:hover { background: #2d9249; }
+
+.btn-danger    { background: var(--danger);   color: #fff; }
+.btn-danger:hover { background: #c5221f; }
+
+.btn-warning   { background: var(--warning);  color: var(--dark); }
+.btn-warning:hover { background: #e8ab00; }
+
+.btn-secondary {
+  background: var(--white); color: var(--primary);
+  border: 1px solid var(--primary);
+}
+.btn-secondary:hover { background: var(--primary-light); }
+
+.btn-sm { padding: 5px 12px; font-size: 12px; }
+.btn-lg { padding: 12px 24px; font-size: 16px; }
+
+/* ── Forms ─────────────────────────────────────── */
+.form-group { margin-bottom: 18px; }
+
+.form-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.form-control {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  color: var(--dark);
+  background: var(--white);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  appearance: none;
+}
+.form-control:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+.form-control.is-invalid { border-color: var(--danger); }
+.form-control::placeholder { color: #adb5bd; }
+
+select.form-control { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%235f6368' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+
+textarea.form-control { resize: vertical; min-height: 80px; }
+
+.invalid-feedback { display: block; font-size: 11px; color: var(--danger); margin-top: 4px; }
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+@media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+
+/* ── Tables ─────────────────────────────────────── */
+.table-container { overflow-x: auto; }
+
+table { width: 100%; border-collapse: collapse; }
+
+th, td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+th {
+  background: var(--gray-light);
+  font-weight: 600;
+  color: var(--gray);
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: #fafbfc; }
+
+/* ── Badges ─────────────────────────────────────── */
+.badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+.badge-success   { background: var(--success-light); color: #137333; }
+.badge-danger    { background: var(--danger-light);  color: #c5221f; }
+.badge-warning   { background: var(--warning-light); color: #835503; }
+.badge-info      { background: var(--info-light);    color: #1967d2; }
+.badge-secondary { background: var(--gray-light);    color: var(--gray); }
+
+/* ── Alerts ─────────────────────────────────────── */
+.alert {
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  margin-bottom: 16px;
+  font-size: 13px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.alert-success { background: var(--success-light); color: #137333; border-left: 4px solid var(--success); }
+.alert-danger  { background: var(--danger-light);  color: #c5221f; border-left: 4px solid var(--danger); }
+.alert-info    { background: var(--info-light);    color: #1967d2; border-left: 4px solid var(--info); }
+.alert-warning { background: var(--warning-light); color: #835503; border-left: 4px solid var(--warning); }
+
+/* ── Stats Grid ─────────────────────────────────── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.stat-card {
+  background: var(--white);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.stat-icon  { font-size: 30px; line-height: 1; }
+.stat-value { font-size: 28px; font-weight: 400; color: var(--dark); line-height: 1; }
+.stat-label { font-size: 11px; text-transform: uppercase; font-weight: 600; color: var(--gray); letter-spacing: 0.5px; }
+
+/* ── Loading / Spinner ──────────────────────────── */
+.loading-overlay {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 48px 20px;
+}
+.spinner {
+  display: inline-block;
+  width: 36px; height: 36px;
+  border: 3px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Empty State ────────────────────────────────── */
+.empty-state {
+  text-align: center;
+  padding: 56px 24px;
+  color: var(--gray);
+}
+.empty-state h3 { font-size: 18px; font-weight: 400; margin-bottom: 8px; }
+.empty-state p  { font-size: 14px; opacity: 0.8; }
+
+/* ── Detail Grid ────────────────────────────────── */
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 20px;
+}
+.detail-item { display: flex; flex-direction: column; gap: 5px; }
+.detail-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--gray);
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.detail-value { font-size: 14px; font-weight: 500; color: var(--dark); }
