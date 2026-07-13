@@ -1,9 +1,12 @@
+-- ---------------------------------------------------------------------
+-- ROLES  (matches Role.java)
+-- ---------------------------------------------------------------------
 CREATE TABLE roles (
     id BIGSERIAL PRIMARY KEY,
     role_name VARCHAR(50) NOT NULL UNIQUE,
     description VARCHAR(255),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 INSERT INTO roles (role_name, description) VALUES
@@ -12,6 +15,9 @@ INSERT INTO roles (role_name, description) VALUES
 ('ROLE_OFFICER', 'Law Enforcement Officer'),
 ('ROLE_USER', 'Regular User');
 
+-- ---------------------------------------------------------------------
+-- USERS  (matches User.java)
+-- ---------------------------------------------------------------------
 CREATE TABLE users (
     id BIGSERIAL PRIMARY KEY,
     username VARCHAR(100) NOT NULL UNIQUE,
@@ -19,7 +25,7 @@ CREATE TABLE users (
     password_hash VARCHAR(255) NOT NULL,
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
-    national_id VARCHAR(50) UNIQUE,
+    national_id VARCHAR(50) NOT NULL UNIQUE,
     phone_number VARCHAR(20) NOT NULL,
     address VARCHAR(255),
     city VARCHAR(100),
@@ -27,18 +33,19 @@ CREATE TABLE users (
     postal_code VARCHAR(20),
     country VARCHAR(100),
     date_of_birth DATE,
-    is_active BOOLEAN DEFAULT TRUE,
-    is_email_verified BOOLEAN DEFAULT FALSE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    is_email_verified BOOLEAN NOT NULL DEFAULT FALSE,
     email_verification_token VARCHAR(255),
     password_reset_token VARCHAR(255),
     password_reset_expiry TIMESTAMP,
     last_login_at TIMESTAMP,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    created_by BIGINT,
-    updated_by BIGINT
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- ---------------------------------------------------------------------
+-- USER_ROLES  (join table backing User.roles @ManyToMany)
+-- ---------------------------------------------------------------------
 CREATE TABLE user_roles (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL,
@@ -49,6 +56,9 @@ CREATE TABLE user_roles (
     UNIQUE(user_id, role_id)
 );
 
+-- ---------------------------------------------------------------------
+-- VEHICLES  (matches Vehicle.java)
+-- ---------------------------------------------------------------------
 CREATE TABLE vehicles (
     id BIGSERIAL PRIMARY KEY,
     vin VARCHAR(50) NOT NULL UNIQUE,
@@ -60,77 +70,78 @@ CREATE TABLE vehicles (
     fuel_type VARCHAR(50),
     transmission VARCHAR(50),
     engine_capacity VARCHAR(50),
-    chassis_number VARCHAR(100),
-    registration_number VARCHAR(50),
-    previous_registration_number VARCHAR(50),
+    chassis_number VARCHAR(50),
     vehicle_type VARCHAR(50) NOT NULL,
-    vehicle_class VARCHAR(50),
-    gross_vehicle_weight_rating INT,
-    seating_capacity INT,
-    status VARCHAR(50) DEFAULT 'ACTIVE',
-    is_imported BOOLEAN DEFAULT FALSE,
-    import_date DATE,
-    origin_country VARCHAR(100),
-    documents_status VARCHAR(50) DEFAULT 'PENDING',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status VARCHAR(50) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE RESTRICT
 );
 
+-- ---------------------------------------------------------------------
+-- REGISTRATIONS  (matches Registration.java)
+-- ---------------------------------------------------------------------
 CREATE TABLE registrations (
     id BIGSERIAL PRIMARY KEY,
     vehicle_id BIGINT NOT NULL,
     user_id BIGINT NOT NULL,
-    registration_number VARCHAR(50) UNIQUE,
+    registration_number VARCHAR(50) NOT NULL UNIQUE,
     registration_date DATE NOT NULL,
     expiry_date DATE NOT NULL,
     renewal_date DATE,
     registration_type VARCHAR(50) NOT NULL,
-    status VARCHAR(50) DEFAULT 'PENDING',
-    fee_amount DECIMAL(10, 2),
-    fee_paid BOOLEAN DEFAULT FALSE,
+    status VARCHAR(50) NOT NULL DEFAULT 'PENDING',
+    fee_amount DECIMAL(10, 2) NOT NULL,
+    fee_paid BOOLEAN NOT NULL DEFAULT FALSE,
     payment_method VARCHAR(50),
     payment_date TIMESTAMP,
     transaction_id VARCHAR(100),
-    issued_by BIGINT,
+    issued_by BIGINT NOT NULL,
     rejection_reason VARCHAR(500),
     rejection_date TIMESTAMP,
     notes VARCHAR(500),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    FOREIGN KEY (issued_by) REFERENCES users(id) ON DELETE SET NULL
+    FOREIGN KEY (issued_by) REFERENCES users(id) ON DELETE RESTRICT
 );
 
+-- ---------------------------------------------------------------------
+-- LICENSES  (matches License.java)
+-- ---------------------------------------------------------------------
 CREATE TABLE licenses (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL,
-    license_number VARCHAR(50) UNIQUE,
+    license_number VARCHAR(50) NOT NULL UNIQUE,
     license_class VARCHAR(20) NOT NULL,
     issue_date DATE NOT NULL,
     expiry_date DATE NOT NULL,
     renewal_date DATE,
-    status VARCHAR(50) DEFAULT 'PENDING',
+    status VARCHAR(50) NOT NULL DEFAULT 'PENDING',
     license_type VARCHAR(50) NOT NULL,
     restrictions VARCHAR(255),
-    medical_certification_required BOOLEAN DEFAULT FALSE,
+    medical_certification_required BOOLEAN NOT NULL DEFAULT FALSE,
     medical_certification_expiry DATE,
-    issued_by BIGINT,
-    fee_amount DECIMAL(10, 2),
-    fee_paid BOOLEAN DEFAULT FALSE,
+    issued_by BIGINT NOT NULL,
+    fee_amount DECIMAL(10, 2) NOT NULL,
+    fee_paid BOOLEAN NOT NULL DEFAULT FALSE,
     payment_method VARCHAR(50),
     payment_date TIMESTAMP,
     transaction_id VARCHAR(100),
     rejection_reason VARCHAR(500),
     rejection_date TIMESTAMP,
     notes VARCHAR(500),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    FOREIGN KEY (issued_by) REFERENCES users(id) ON DELETE SET NULL
+    FOREIGN KEY (issued_by) REFERENCES users(id) ON DELETE RESTRICT
 );
 
+-- ---------------------------------------------------------------------
+-- INSPECTIONS  (matches Inspection.java - note: entity field "remarks"
+-- maps to column "notes")
+-- ---------------------------------------------------------------------
 CREATE TABLE inspections (
     id BIGSERIAL PRIMARY KEY,
     vehicle_id BIGINT NOT NULL,
@@ -141,7 +152,7 @@ CREATE TABLE inspections (
     appointment_date DATE,
     appointment_time TIME,
     inspection_location VARCHAR(255),
-    status VARCHAR(50) DEFAULT 'SCHEDULED',
+    status VARCHAR(50) NOT NULL DEFAULT 'SCHEDULED',
     pass_status VARCHAR(50),
     result BOOLEAN,
     mileage INT,
@@ -157,18 +168,22 @@ CREATE TABLE inspections (
     inspector_id BIGINT NOT NULL,
     certification_number VARCHAR(100),
     next_inspection_date DATE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (inspector_id) REFERENCES users(id) ON DELETE RESTRICT
 );
 
+-- ---------------------------------------------------------------------
+-- FINES  (matches Fine.java - "amount" field is commented out in the
+-- entity, so it is intentionally NOT included here)
+-- ---------------------------------------------------------------------
 CREATE TABLE fines (
     id BIGSERIAL PRIMARY KEY,
     vehicle_id BIGINT,
     user_id BIGINT NOT NULL,
-    fine_number VARCHAR(50) UNIQUE,
+    fine_number VARCHAR(50) NOT NULL UNIQUE,
     violation_type VARCHAR(100) NOT NULL,
     violation_description VARCHAR(500),
     violation_date DATE NOT NULL,
@@ -176,22 +191,24 @@ CREATE TABLE fines (
     fine_amount DECIMAL(10, 2) NOT NULL,
     penalty_amount DECIMAL(10, 2),
     total_amount DECIMAL(10, 2),
-    status VARCHAR(50) DEFAULT 'ISSUED',
-    payment_status VARCHAR(50) DEFAULT 'UNPAID',
+    status VARCHAR(50) NOT NULL DEFAULT 'ISSUED',
+    payment_status VARCHAR(50) NOT NULL DEFAULT 'UNPAID',
     payment_method VARCHAR(50),
     payment_date TIMESTAMP,
     transaction_id VARCHAR(100),
     due_date DATE NOT NULL,
     issued_by BIGINT NOT NULL,
-    issued_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    notes VARCHAR(500),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE SET NULL,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (issued_by) REFERENCES users(id) ON DELETE RESTRICT
 );
 
+-- ---------------------------------------------------------------------
+-- AUDIT_LOG  (kept as-is: no matching entity was provided, left
+-- untouched in case another part of the project still writes to it)
+-- ---------------------------------------------------------------------
 CREATE TABLE audit_log (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT,
@@ -206,20 +223,25 @@ CREATE TABLE audit_log (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 );
 
+-- ---------------------------------------------------------------------
+-- NOTIFICATIONS  (matches Notification.java - column renamed to "type",
+-- lengths reduced to match entity, updated_at added)
+-- ---------------------------------------------------------------------
 CREATE TABLE notifications (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL,
-    notification_type VARCHAR(50),
-    title VARCHAR(255),
-    message VARCHAR(1000),
-    is_read BOOLEAN DEFAULT FALSE,
-    read_at TIMESTAMP,
-    related_entity_type VARCHAR(100),
-    related_entity_id BIGINT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    type VARCHAR(50) NOT NULL,
+    title VARCHAR(150) NOT NULL,
+    message VARCHAR(500) NOT NULL,
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+-- ---------------------------------------------------------------------
+-- INDEXES
+-- ---------------------------------------------------------------------
 CREATE INDEX idx_users_email ON users(email);
 CREATE INDEX idx_users_national_id ON users(national_id);
 CREATE INDEX idx_vehicles_vin ON vehicles(vin);

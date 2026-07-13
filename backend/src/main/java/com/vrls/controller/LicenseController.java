@@ -1,14 +1,14 @@
 package com.vrls.controller;
 
+import com.vrls.dto.request.IssueLicenseRequestDTO;
 import com.vrls.dto.request.RenewLicenseRequestDTO;
 import com.vrls.dto.response.ApiResponseDTO;
 import com.vrls.dto.response.LicenseResponseDTO;
 import com.vrls.service.LicenseService;
-import com.vrls.dto.request.IssueLicenseRequestDTO;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -31,27 +31,29 @@ public class LicenseController {
 
     @Operation(
             summary = "Renew a driving license",
-            description = "Allows an authenticated user to renew an existing driving license."
+            description = "Allows the authenticated user to renew their driving license."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "License renewed successfully"),
             @ApiResponse(responseCode = "400", description = "Invalid request"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "404", description = "License or user not found")
+            @ApiResponse(responseCode = "404", description = "License not found")
     })
-    @PostMapping("/renew/{userId}")
+    @PostMapping("/renew")
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponseDTO<LicenseResponseDTO>> renewLicense(
-            @PathVariable Long userId,
             @Valid @RequestBody RenewLicenseRequestDTO dto) {
 
         LicenseResponseDTO response =
-                licenseService.renewLicense(userId, dto);
+                licenseService.renewLicense(dto);
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponseDTO.success(
-                        "License renewal initiated successfully",
-                        response));
+                .body(
+                        ApiResponseDTO.success(
+                                "License renewal initiated successfully",
+                                response
+                        )
+                );
     }
 
     @Operation(
@@ -64,7 +66,7 @@ public class LicenseController {
             @ApiResponse(responseCode = "404", description = "License not found")
     })
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'INSPECTOR')")
+    @PreAuthorize("hasAnyRole('USER','ADMIN','INSPECTOR')")
     public ResponseEntity<ApiResponseDTO<LicenseResponseDTO>> getLicense(
             @PathVariable Long id) {
 
@@ -74,12 +76,14 @@ public class LicenseController {
         return ResponseEntity.ok(
                 ApiResponseDTO.success(
                         "License retrieved successfully",
-                        response));
+                        response
+                )
+        );
     }
 
     @Operation(
             summary = "Get expired licenses",
-            description = "Retrieves a list of all expired driving licenses. Accessible only by administrators."
+            description = "Retrieves all expired driving licenses."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Expired licenses retrieved successfully"),
@@ -96,12 +100,14 @@ public class LicenseController {
         return ResponseEntity.ok(
                 ApiResponseDTO.success(
                         "Expired licenses retrieved successfully",
-                        response));
+                        response
+                )
+        );
     }
 
     @Operation(
             summary = "Pay license fee",
-            description = "Processes the payment for a driving license renewal or issuance."
+            description = "Processes the payment for a driving license."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "License fee paid successfully"),
@@ -120,17 +126,20 @@ public class LicenseController {
                 licenseService.payLicenseFee(
                         id,
                         paymentMethod,
-                        transactionId);
+                        transactionId
+                );
 
         return ResponseEntity.ok(
                 ApiResponseDTO.success(
                         "License fee paid successfully",
-                        response));
+                        response
+                )
+        );
     }
 
     @Operation(
             summary = "Issue a new driving license",
-            description = "Allows an administrator to issue a new driving license for a registered user."
+            description = "Allows an administrator to issue a new driving license."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "License issued successfully"),
@@ -141,17 +150,18 @@ public class LicenseController {
     })
     @PostMapping("/issue")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponseDTO<LicenseResponseDTO>>
-    issueLicense(
-            @Valid @RequestBody
-            IssueLicenseRequestDTO dto) {
+    public ResponseEntity<ApiResponseDTO<LicenseResponseDTO>> issueLicense(
+            @Valid @RequestBody IssueLicenseRequestDTO dto) {
 
         LicenseResponseDTO response =
                 licenseService.issueLicense(dto);
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponseDTO.success(
-                        "License issued successfully",
-                        response));
+                .body(
+                        ApiResponseDTO.success(
+                                "License issued successfully",
+                                response
+                        )
+                );
     }
 }

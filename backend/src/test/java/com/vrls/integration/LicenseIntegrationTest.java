@@ -136,7 +136,7 @@ class LicenseIntegrationTest extends BaseIntegrationTest {
         RenewLicenseRequestDTO request = createRenewLicenseRequest();
 
         postJsonWithToken(
-                "/licenses/renew/" + user.getId(),
+                "/licenses/renew",
                 request,
                 token)
                 .andExpect(status().isCreated())
@@ -155,28 +155,27 @@ class LicenseIntegrationTest extends BaseIntegrationTest {
     @Test
     void shouldReturn404WhenLicenseDoesNotExist() throws Exception {
 
-        User user = userRepository.findByUsername(USERNAME)
-                .orElseThrow();
-
         RenewLicenseRequestDTO request = createRenewLicenseRequest();
 
         postJsonWithToken(
-                "/licenses/renew/" + user.getId(),
+                "/licenses/renew",
                 request,
                 token)
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    void shouldReturn404WhenRenewingUnknownUser() throws Exception {
+    void shouldReturn403WhenNonUserRoleAttemptsRenew() throws Exception {
+
+        String adminToken = loginAsAdmin();
 
         RenewLicenseRequestDTO request = createRenewLicenseRequest();
 
         postJsonWithToken(
-                "/licenses/renew/99999",
+                "/licenses/renew",
                 request,
-                token)
-                .andExpect(status().isNotFound());
+                adminToken)
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -184,7 +183,7 @@ class LicenseIntegrationTest extends BaseIntegrationTest {
 
         RenewLicenseRequestDTO request = createRenewLicenseRequest();
 
-        postJson("/licenses/renew/1", request)
+        postJson("/licenses/renew", request)
                 .andExpect(status().isUnauthorized());
     }
 
@@ -200,7 +199,7 @@ class LicenseIntegrationTest extends BaseIntegrationTest {
         request.setLicenseClass("");
 
         postJsonWithToken(
-                "/licenses/renew/" + user.getId(),
+                "/licenses/renew",
                 request,
                 token)
                 .andExpect(status().isBadRequest());

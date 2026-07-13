@@ -34,7 +34,7 @@ class InspectionIntegrationTest extends BaseIntegrationTest {
         User owner = userRepository.findByUsername(USERNAME)
                 .orElseThrow();
 
-        Vehicle vehicle = createVehicle(owner);
+        Vehicle vehicle = createVehicle(owner, "ACTIVE");
 
         ScheduleInspectionRequestDTO request =
                 createScheduleInspectionRequest(vehicle.getId());

@@ -33,7 +33,8 @@ public class Registration extends BaseEntity {
     private User user;
 
     @Size(max = 50, message = "Registration number must not exceed 50 characters")
-    @Column(name = "registration_number", unique = true, length = 50)
+    @NotBlank(message = "Registration number is required")
+    @Column(name = "registration_number", nullable = false, unique = true, length = 50)
     private String registrationNumber;
 
     @NotNull(message = "Registration date is required")
@@ -59,7 +60,7 @@ public class Registration extends BaseEntity {
     private String status = "PENDING";
 
     @NotNull(message = "Fee amount is required")
-    @Column(name = "fee_amount", precision = 10, scale = 2)
+    @Column(name = "fee_amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal feeAmount;
 
     @Builder.Default
@@ -78,7 +79,7 @@ public class Registration extends BaseEntity {
     private String transactionId;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "issued_by")
+    @JoinColumn(name = "issued_by", nullable = false)
     private User issuedBy;
 
     @Size(max = 500)

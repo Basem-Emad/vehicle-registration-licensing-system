@@ -56,6 +56,9 @@ public abstract class BaseIntegrationTest {
     protected FineRepository fineRepository;
 
     @Autowired
+    protected NotificationRepository notificationRepository;
+
+    @Autowired
     protected PasswordEncoder passwordEncoder;
 
     protected static final String ADMIN_USERNAME = "admin";
@@ -184,7 +187,7 @@ public abstract class BaseIntegrationTest {
         JsonNode json = objectMapper.readTree(response);
 
         return json.get("data")
-                .get("token")
+                .get("accessToken")
                 .asText();
     }
 
@@ -227,7 +230,7 @@ public abstract class BaseIntegrationTest {
 
         return objectMapper.readTree(response)
                 .path("data")
-                .path("token")
+                .path("accessToken")
                 .asText();
     }
 
@@ -270,20 +273,28 @@ public abstract class BaseIntegrationTest {
 
         return objectMapper.readTree(response)
                 .path("data")
-                .path("token")
+                .path("accessToken")
                 .asText();
+    }
+
+    protected User getOrCreateLicenseIssuer() {
+
+        return userRepository.findByUsername(ADMIN_USERNAME)
+                .orElseGet(this::createAdminUser);
     }
 
     protected License createLicense(User user) {
 
         License license = License.builder()
                 .user(user)
+                .issuedBy(getOrCreateLicenseIssuer())
                 .licenseNumber("LIC-123456")
                 .licenseClass("B")
                 .licenseType("PRIVATE")
                 .issueDate(LocalDate.now())
                 .expiryDate(LocalDate.now().plusYears(5))
                 .status("ACTIVE")
+                .feeAmount(new BigDecimal("300.00"))
                 .feePaid(false)
                 .build();
 
@@ -294,12 +305,14 @@ public abstract class BaseIntegrationTest {
 
         License license = License.builder()
                 .user(user)
+                .issuedBy(getOrCreateLicenseIssuer())
                 .licenseNumber("LIC-EXPIRED")
                 .licenseClass("B")
                 .licenseType("PRIVATE")
                 .issueDate(LocalDate.now().minusYears(6))
                 .expiryDate(LocalDate.now().minusDays(1))
                 .status("EXPIRED")
+                .feeAmount(new BigDecimal("300.00"))
                 .feePaid(true)
                 .build();
 
@@ -380,7 +393,7 @@ public abstract class BaseIntegrationTest {
 
         VehicleRequestDTO dto = new VehicleRequestDTO();
 
-        dto.setVin("VIN123456789");
+        dto.setVin("1HGCM82633A123456");
         dto.setMake("Toyota");
         dto.setModel("Corolla");
         dto.setYear(2024);
@@ -396,8 +409,13 @@ public abstract class BaseIntegrationTest {
 
     protected Vehicle createVehicle(User owner) {
 
+        return createVehicle(owner, "PENDING_APPROVAL");
+    }
+
+    protected Vehicle createVehicle(User owner, String status) {
+
         Vehicle vehicle = Vehicle.builder()
-                .vin("VIN123456789")
+                .vin("1HGCM82633A123456")
                 .make("Toyota")
                 .model("Corolla")
                 .year(2024)
@@ -407,7 +425,7 @@ public abstract class BaseIntegrationTest {
                 .engineCapacity("1600")
                 .chassisNumber("CH123456789")
                 .vehicleType("Sedan")
-                .status("PENDING_APPROVAL")
+                .status(status)
                 .owner(owner)
                 .build();
 
@@ -453,7 +471,7 @@ public abstract class BaseIntegrationTest {
 
         return objectMapper.readTree(response)
                 .path("data")
-                .path("token")
+                .path("accessToken")
                 .asText();
     }
 
@@ -482,7 +500,7 @@ public abstract class BaseIntegrationTest {
                 .vehicle(vehicle)
                 .user(user)
                 .issuedBy(officer)
-                .fineNumber("FINE-123456")
+                .fineNumber("FINE-" + java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase())
                 .violationType("Speeding")
                 .violationDescription("Exceeded speed limit")
                 .violationDate(LocalDate.now())
@@ -494,6 +512,24 @@ public abstract class BaseIntegrationTest {
                 .build();
 
         return fineRepository.save(fine);
+    }
+
+    protected Notification createNotification(
+            User user,
+            String title,
+            String message,
+            String type,
+            boolean isRead) {
+
+        Notification notification = Notification.builder()
+                .user(user)
+                .title(title)
+                .message(message)
+                .type(type)
+                .isRead(isRead)
+                .build();
+
+        return notificationRepository.save(notification);
     }
 
 

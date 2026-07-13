@@ -8,12 +8,13 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import jakarta.validation.Valid;
+
 import java.util.List;
 
 @Tag(
@@ -37,53 +38,105 @@ public class FineController {
     })
     @PostMapping("/issue")
     @PreAuthorize("hasRole('OFFICER')")
-    public ResponseEntity<ApiResponseDTO<FineResponseDTO>> issueFine(@Valid @RequestBody IssueFineRequestDTO dto) {
+    public ResponseEntity<ApiResponseDTO<FineResponseDTO>> issueFine(
+            @Valid @RequestBody IssueFineRequestDTO dto) {
+
         FineResponseDTO response = fineService.issueFine(dto);
+
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponseDTO.success("Fine issued successfully", response));
+                .body(ApiResponseDTO.success(
+                        "Fine issued successfully",
+                        response
+                ));
     }
 
     @Operation(
-            summary = "Get fine",
-            description = "Retrieve fine by ID."
+            summary = "Get fine by ID",
+            description = "Retrieve fine details."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Fine retrieved successfully"),
             @ApiResponse(responseCode = "404", description = "Fine not found")
     })
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'OFFICER')")
-    public ResponseEntity<ApiResponseDTO<FineResponseDTO>> getFine(@PathVariable Long id) {
+    @PreAuthorize("hasAnyRole('USER','ADMIN','OFFICER')")
+    public ResponseEntity<ApiResponseDTO<FineResponseDTO>> getFine(
+            @PathVariable Long id) {
+
         FineResponseDTO response = fineService.getFineById(id);
-        return ResponseEntity.ok(ApiResponseDTO.success("Fine retrieved successfully", response));
+
+        return ResponseEntity.ok(
+                ApiResponseDTO.success(
+                        "Fine retrieved successfully",
+                        response
+                )
+        );
     }
 
     @Operation(
-            summary = "Get user fines",
-            description = "Retrieve all fines for a user."
+            summary = "Get current user's fines",
+            description = "Retrieve all fines for the authenticated user."
     )
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "User fines retrieved")
-    })
+    @GetMapping("/my")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponseDTO<List<FineResponseDTO>>> getMyFines() {
+
+        return ResponseEntity.ok(
+                ApiResponseDTO.success(
+                        "My fines retrieved successfully",
+                        fineService.getCurrentUserFines()
+                )
+        );
+    }
+
+    @Operation(
+            summary = "Get current user's unpaid fines",
+            description = "Retrieve unpaid fines for the authenticated user."
+    )
+    @GetMapping("/my/unpaid")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ApiResponseDTO<List<FineResponseDTO>>> getMyUnpaidFines() {
+
+        return ResponseEntity.ok(
+                ApiResponseDTO.success(
+                        "My unpaid fines retrieved successfully",
+                        fineService.getCurrentUserUnpaidFines()
+                )
+        );
+    }
+
+    @Operation(
+            summary = "Get fines by user",
+            description = "Retrieve all fines for a specific user (Admin/Officer only)."
+    )
     @GetMapping("/user/{userId}")
-    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'OFFICER')")
-    public ResponseEntity<ApiResponseDTO<List<FineResponseDTO>>> getUserFines(@PathVariable Long userId) {
-        List<FineResponseDTO> response = fineService.getUserAllFines(userId);
-        return ResponseEntity.ok(ApiResponseDTO.success("User fines retrieved successfully", response));
+    @PreAuthorize("hasAnyRole('ADMIN','OFFICER')")
+    public ResponseEntity<ApiResponseDTO<List<FineResponseDTO>>> getUserFines(
+            @PathVariable Long userId) {
+
+        return ResponseEntity.ok(
+                ApiResponseDTO.success(
+                        "User fines retrieved successfully",
+                        fineService.getUserAllFines(userId)
+                )
+        );
     }
 
     @Operation(
-            summary = "Get unpaid fines",
-            description = "Retrieve unpaid fines for a user."
+            summary = "Get unpaid fines by user",
+            description = "Retrieve unpaid fines for a specific user (Admin only)."
     )
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Unpaid fines retrieved")
-    })
     @GetMapping("/user/{userId}/unpaid")
-    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<ApiResponseDTO<List<FineResponseDTO>>> getUserUnpaidFines(@PathVariable Long userId) {
-        List<FineResponseDTO> response = fineService.getUserUnpaidFines(userId);
-        return ResponseEntity.ok(ApiResponseDTO.success("User unpaid fines retrieved successfully", response));
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponseDTO<List<FineResponseDTO>>> getUserUnpaidFines(
+            @PathVariable Long userId) {
+
+        return ResponseEntity.ok(
+                ApiResponseDTO.success(
+                        "User unpaid fines retrieved successfully",
+                        fineService.getUserUnpaidFines(userId)
+                )
+        );
     }
 
     @Operation(
@@ -100,7 +153,15 @@ public class FineController {
             @PathVariable Long id,
             @RequestParam String paymentMethod,
             @RequestParam String transactionId) {
-        FineResponseDTO response = fineService.payFine(id, paymentMethod, transactionId);
-        return ResponseEntity.ok(ApiResponseDTO.success("Fine paid successfully", response));
+
+        FineResponseDTO response =
+                fineService.payFine(id, paymentMethod, transactionId);
+
+        return ResponseEntity.ok(
+                ApiResponseDTO.success(
+                        "Fine paid successfully",
+                        response
+                )
+        );
     }
 }

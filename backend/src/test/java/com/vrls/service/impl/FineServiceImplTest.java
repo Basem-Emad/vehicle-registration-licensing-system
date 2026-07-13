@@ -344,6 +344,24 @@ public class FineServiceImplTest {
     }
 
     @Test
+    void shouldThrowResourceNotFoundWhenIssuingFineForUnknownVehicle() {
+
+        IssueFineRequestDTO dto = new IssueFineRequestDTO();
+        dto.setVehicleId(1L);
+
+        when(vehicleRepository.findById(dto.getVehicleId()))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> fineService.issueFine(dto)
+        );
+
+        verify(vehicleRepository).findById(dto.getVehicleId());
+        verify(fineRepository, never()).save(any());
+    }
+
+    @Test
     void shouldThrowResourceNotFoundWhenPayingNonExistingFine() {
 
         Long fineId = 1L;
@@ -361,5 +379,296 @@ public class FineServiceImplTest {
 
         verify(fineRepository).findById(fineId);
         verify(fineRepository, never()).save(any(Fine.class));
+    }
+
+    @Test
+    void shouldGetCurrentUserFinesSuccessfully() {
+
+        Long userId = 2L;
+
+        User user = User.builder()
+                .id(userId)
+                .username("basem")
+                .build();
+
+        User officer = User.builder()
+                .id(10L)
+                .username("officer")
+                .build();
+
+        Vehicle vehicle = Vehicle.builder()
+                .id(1L)
+                .build();
+
+        Fine fine = Fine.builder()
+                .id(1L)
+                .vehicle(vehicle)
+                .user(user)
+                .issuedBy(officer)
+                .fineNumber("FINE-12345678")
+                .violationType("Speeding")
+                .fineAmount(new BigDecimal("500"))
+                .totalAmount(new BigDecimal("500"))
+                .paymentStatus("UNPAID")
+                .dueDate(LocalDate.now().plusDays(30))
+                .build();
+
+        when(userService.getCurrentUser()).thenReturn(user);
+        when(fineRepository.findByUserId(userId))
+                .thenReturn(List.of(fine));
+
+        List<FineResponseDTO> response =
+                fineService.getCurrentUserFines();
+
+        assertNotNull(response);
+        assertEquals(1, response.size());
+
+        verify(userService).getCurrentUser();
+        verify(fineRepository).findByUserId(userId);
+    }
+
+    @Test
+    void shouldGetCurrentUserUnpaidFinesSuccessfully() {
+
+        Long userId = 2L;
+
+        User user = User.builder()
+                .id(userId)
+                .username("basem")
+                .build();
+
+        User officer = User.builder()
+                .id(10L)
+                .username("officer")
+                .build();
+
+        Vehicle vehicle = Vehicle.builder()
+                .id(1L)
+                .build();
+
+        Fine fine = Fine.builder()
+                .id(1L)
+                .vehicle(vehicle)
+                .user(user)
+                .issuedBy(officer)
+                .fineNumber("FINE-12345678")
+                .violationType("Speeding")
+                .fineAmount(new BigDecimal("500"))
+                .totalAmount(new BigDecimal("500"))
+                .paymentStatus("UNPAID")
+                .dueDate(LocalDate.now().plusDays(30))
+                .build();
+
+        when(userService.getCurrentUser()).thenReturn(user);
+        when(fineRepository.findByUserIdAndPaymentStatus(userId, "UNPAID"))
+                .thenReturn(List.of(fine));
+
+        List<FineResponseDTO> response =
+                fineService.getCurrentUserUnpaidFines();
+
+        assertNotNull(response);
+        assertEquals(1, response.size());
+
+        verify(userService).getCurrentUser();
+        verify(fineRepository).findByUserIdAndPaymentStatus(userId, "UNPAID");
+    }
+
+    @Test
+    void shouldGetAllFinesSuccessfully() {
+
+        User user = User.builder().id(2L).build();
+        User officer = User.builder().id(10L).build();
+        Vehicle vehicle = Vehicle.builder().id(1L).build();
+
+        Fine fine = Fine.builder()
+                .id(1L)
+                .vehicle(vehicle)
+                .user(user)
+                .issuedBy(officer)
+                .fineNumber("FINE-12345678")
+                .violationType("Speeding")
+                .fineAmount(new BigDecimal("500"))
+                .totalAmount(new BigDecimal("500"))
+                .paymentStatus("UNPAID")
+                .dueDate(LocalDate.now().plusDays(30))
+                .build();
+
+        when(fineRepository.findAll()).thenReturn(List.of(fine));
+
+        List<FineResponseDTO> response = fineService.getAllFines();
+
+        assertNotNull(response);
+        assertEquals(1, response.size());
+
+        verify(fineRepository).findAll();
+    }
+
+    @Test
+    void shouldGetFinesByStatusSuccessfully() {
+
+        User user = User.builder().id(2L).build();
+        User officer = User.builder().id(10L).build();
+        Vehicle vehicle = Vehicle.builder().id(1L).build();
+
+        Fine fine = Fine.builder()
+                .id(1L)
+                .vehicle(vehicle)
+                .user(user)
+                .issuedBy(officer)
+                .fineNumber("FINE-12345678")
+                .status("ISSUED")
+                .fineAmount(new BigDecimal("500"))
+                .totalAmount(new BigDecimal("500"))
+                .paymentStatus("UNPAID")
+                .dueDate(LocalDate.now().plusDays(30))
+                .build();
+
+        when(fineRepository.findByStatus("ISSUED"))
+                .thenReturn(List.of(fine));
+
+        List<FineResponseDTO> response =
+                fineService.getFinesByStatus("ISSUED");
+
+        assertEquals(1, response.size());
+
+        verify(fineRepository).findByStatus("ISSUED");
+    }
+
+    @Test
+    void shouldGetFinesByPaymentStatusSuccessfully() {
+
+        User user = User.builder().id(2L).build();
+        User officer = User.builder().id(10L).build();
+        Vehicle vehicle = Vehicle.builder().id(1L).build();
+
+        Fine fine = Fine.builder()
+                .id(1L)
+                .vehicle(vehicle)
+                .user(user)
+                .issuedBy(officer)
+                .fineNumber("FINE-12345678")
+                .fineAmount(new BigDecimal("500"))
+                .totalAmount(new BigDecimal("500"))
+                .paymentStatus("UNPAID")
+                .dueDate(LocalDate.now().plusDays(30))
+                .build();
+
+        when(fineRepository.findByPaymentStatus("UNPAID"))
+                .thenReturn(List.of(fine));
+
+        List<FineResponseDTO> response =
+                fineService.getFinesByPaymentStatus("UNPAID");
+
+        assertEquals(1, response.size());
+
+        verify(fineRepository).findByPaymentStatus("UNPAID");
+    }
+
+    @Test
+    void shouldGetUserAllFinesPagedSuccessfully() {
+
+        Long userId = 2L;
+
+        User user = User.builder().id(userId).build();
+        User officer = User.builder().id(10L).build();
+        Vehicle vehicle = Vehicle.builder().id(1L).build();
+
+        Fine fine = Fine.builder()
+                .id(1L)
+                .vehicle(vehicle)
+                .user(user)
+                .issuedBy(officer)
+                .fineNumber("FINE-12345678")
+                .fineAmount(new BigDecimal("500"))
+                .totalAmount(new BigDecimal("500"))
+                .paymentStatus("UNPAID")
+                .dueDate(LocalDate.now().plusDays(30))
+                .build();
+
+        org.springframework.data.domain.Pageable pageable =
+                org.springframework.data.domain.PageRequest.of(0, 10);
+
+        when(fineRepository.findByUserId(userId, pageable))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(
+                        List.of(fine)));
+
+        org.springframework.data.domain.Page<FineResponseDTO> response =
+                fineService.getUserAllFines(userId, pageable);
+
+        assertNotNull(response);
+        assertEquals(1, response.getTotalElements());
+
+        verify(fineRepository).findByUserId(userId, pageable);
+    }
+
+    @Test
+    void shouldGetFinesByPaymentStatusPagedSuccessfully() {
+
+        User user = User.builder().id(2L).build();
+        User officer = User.builder().id(10L).build();
+        Vehicle vehicle = Vehicle.builder().id(1L).build();
+
+        Fine fine = Fine.builder()
+                .id(1L)
+                .vehicle(vehicle)
+                .user(user)
+                .issuedBy(officer)
+                .fineNumber("FINE-12345678")
+                .fineAmount(new BigDecimal("500"))
+                .totalAmount(new BigDecimal("500"))
+                .paymentStatus("UNPAID")
+                .dueDate(LocalDate.now().plusDays(30))
+                .build();
+
+        org.springframework.data.domain.Pageable pageable =
+                org.springframework.data.domain.PageRequest.of(0, 10);
+
+        when(fineRepository.findByPaymentStatus("UNPAID", pageable))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(
+                        List.of(fine)));
+
+        org.springframework.data.domain.Page<FineResponseDTO> response =
+                fineService.getFinesByPaymentStatus("UNPAID", pageable);
+
+        assertNotNull(response);
+        assertEquals(1, response.getTotalElements());
+
+        verify(fineRepository).findByPaymentStatus("UNPAID", pageable);
+    }
+
+    @Test
+    void shouldGetFinesByStatusPagedSuccessfully() {
+
+        User user = User.builder().id(2L).build();
+        User officer = User.builder().id(10L).build();
+        Vehicle vehicle = Vehicle.builder().id(1L).build();
+
+        Fine fine = Fine.builder()
+                .id(1L)
+                .vehicle(vehicle)
+                .user(user)
+                .issuedBy(officer)
+                .fineNumber("FINE-12345678")
+                .status("ISSUED")
+                .fineAmount(new BigDecimal("500"))
+                .totalAmount(new BigDecimal("500"))
+                .paymentStatus("UNPAID")
+                .dueDate(LocalDate.now().plusDays(30))
+                .build();
+
+        org.springframework.data.domain.Pageable pageable =
+                org.springframework.data.domain.PageRequest.of(0, 10);
+
+        when(fineRepository.findByStatus("ISSUED", pageable))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(
+                        List.of(fine)));
+
+        org.springframework.data.domain.Page<FineResponseDTO> response =
+                fineService.getFinesByStatus("ISSUED", pageable);
+
+        assertNotNull(response);
+        assertEquals(1, response.getTotalElements());
+
+        verify(fineRepository).findByStatus("ISSUED", pageable);
     }
 }

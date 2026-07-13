@@ -1,8 +1,7 @@
 package com.vrls.dto.request;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
+
 import java.time.LocalDate;
 import java.time.LocalTime;
 import lombok.Data;
@@ -11,6 +10,7 @@ import lombok.Data;
 public class ScheduleInspectionRequestDTO {
 
     @NotNull(message = "Vehicle ID is required")
+    @Positive(message = "Vehicle ID must be greater than 0")
     private Long vehicleId;
 
     @NotBlank(message = "Inspection type is required")
@@ -18,6 +18,7 @@ public class ScheduleInspectionRequestDTO {
     private String inspectionType;
 
     @NotNull(message = "Appointment date is required")
+    @FutureOrPresent(message = "Appointment date cannot be in the past")
     private LocalDate appointmentDate;
 
     @NotNull(message = "Appointment time is required")

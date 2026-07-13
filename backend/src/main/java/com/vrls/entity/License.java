@@ -72,10 +72,11 @@ public class License extends BaseEntity {
     private LocalDate medicalCertificationExpiry;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "issued_by")
+    @JoinColumn(name = "issued_by", nullable = false)
     private User issuedBy;
 
-    @Column(name = "fee_amount", precision = 10, scale = 2)
+    @NotNull(message = "Fee amount is required")
+    @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal feeAmount;
 
     @NotNull

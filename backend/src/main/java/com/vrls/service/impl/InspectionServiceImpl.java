@@ -6,6 +6,7 @@ import com.vrls.dto.response.InspectionResponseDTO;
 import com.vrls.entity.Inspection;
 import com.vrls.entity.User;
 import com.vrls.entity.Vehicle;
+import com.vrls.exception.BadRequestException;
 import com.vrls.exception.ResourceNotFoundException;
 import com.vrls.repository.InspectionRepository;
 import com.vrls.repository.VehicleRepository;
@@ -14,6 +15,8 @@ import com.vrls.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -33,6 +36,14 @@ public class InspectionServiceImpl implements InspectionService {
     public InspectionResponseDTO scheduleInspection(ScheduleInspectionRequestDTO dto) {
         Vehicle vehicle = vehicleRepository.findById(dto.getVehicleId())
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found"));
+
+        if (!"ACTIVE".equalsIgnoreCase(vehicle.getStatus())) {
+            throw new BadRequestException("Inspection can only be scheduled for active vehicles");
+        }
+
+        if (dto.getAppointmentDate().isBefore(LocalDate.now())) {
+            throw new BadRequestException("Appointment date cannot be in the past");
+        }
 
         User inspector = userService.getCurrentUser();
 
@@ -56,6 +67,10 @@ public class InspectionServiceImpl implements InspectionService {
     public InspectionResponseDTO completeInspection(Long id, CompleteInspectionRequestDTO dto) {
         Inspection inspection = inspectionRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Inspection not found"));
+
+        if (!"SCHEDULED".equals(inspection.getStatus())) {
+            throw new BadRequestException("Inspection has already been completed");
+        }
 
         inspection.setStatus(dto.getIsPassed() ? "PASSED" : "FAILED");
         inspection.setBrakesCondition(dto.getBrakesCondition());
@@ -84,14 +99,18 @@ public class InspectionServiceImpl implements InspectionService {
     public List<InspectionResponseDTO> getVehicleInspections(Long vehicleId) {
         return inspectionRepository.findByVehicleId(vehicleId).stream()
                 .map(this::mapToResponseDTO)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     private InspectionResponseDTO mapToResponseDTO(Inspection inspection) {
+
+        Vehicle vehicle = inspection.getVehicle();
+        User inspector = inspection.getInspector();
+
         return InspectionResponseDTO.builder()
                 .id(inspection.getId())
-                .vehicleId(inspection.getVehicle() != null ? inspection.getVehicle().getId() : null)
-                .inspectorName(inspection.getInspector() != null ? inspection.getInspector().getUsername() : "N/A")
+                .vehicleId(vehicle != null ? vehicle.getId() : null)
+                .inspectorName(inspector != null ? inspector.getUsername() : null)
                 .inspectionDate(inspection.getInspectionDate())
                 .status(inspection.getStatus())
                 .remarks(inspection.getRemarks())
@@ -102,4 +121,31 @@ public class InspectionServiceImpl implements InspectionService {
                 .nextInspectionDate(inspection.getNextInspectionDate())
                 .build();
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<InspectionResponseDTO> getUpcomingInspections() {
+
+        return inspectionRepository
+                .findByNextInspectionDateBetween(
+                        LocalDate.now(),
+                        LocalDate.now().plusDays(30)
+                )
+                .stream()
+                .map(this::mapToResponseDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<InspectionResponseDTO> getVehicleInspections(
+            Long vehicleId,
+            Pageable pageable) {
+
+        return inspectionRepository
+                .findByVehicleId(vehicleId, pageable)
+                .map(this::mapToResponseDTO);
+    }
+
+
 }

@@ -320,18 +320,18 @@ class RegistrationServiceImplTest {
                 .expiryDate(LocalDate.now().minusDays(1))
                 .build();
 
-        Registration activeRegistration = Registration.builder()
+        Registration expiredPendingRegistration = Registration.builder()
                 .id(2L)
                 .vehicle(vehicle)
                 .user(user)
                 .registrationNumber("REG654321")
-                .status("APPROVED")
-                .registrationDate(LocalDate.now())
-                .expiryDate(LocalDate.now().plusYears(1))
+                .status("PENDING")
+                .registrationDate(LocalDate.now().minusYears(2))
+                .expiryDate(LocalDate.now().minusDays(1))
                 .build();
 
-        when(registrationRepository.findAll())
-                .thenReturn(List.of(expiredRegistration, activeRegistration));
+        when(registrationRepository.findByExpiryDateBefore(any(LocalDate.class)))
+                .thenReturn(List.of(expiredRegistration, expiredPendingRegistration));
 
         List<RegistrationResponseDTO> response =
                 registrationService.getExpiredRegistrations();
@@ -341,6 +341,227 @@ class RegistrationServiceImplTest {
         assertEquals(expiredRegistration.getRegistrationNumber(),
                 response.get(0).getRegistrationNumber());
 
-        verify(registrationRepository).findAll();
+        verify(registrationRepository).findByExpiryDateBefore(any(LocalDate.class));
+    }
+
+    @Test
+    void shouldThrowBadRequestWhenApprovedRegistrationIsRejected() {
+
+        Long registrationId = 1L;
+
+        Registration registration = Registration.builder()
+                .id(registrationId)
+                .status("APPROVED")
+                .build();
+
+        when(registrationRepository.findById(registrationId))
+                .thenReturn(Optional.of(registration));
+
+        assertThrows(
+                BadRequestException.class,
+                () -> registrationService.rejectRegistration(registrationId, "Some reason")
+        );
+
+        verify(registrationRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowBadRequestWhenRejectionReasonIsBlank() {
+
+        Long registrationId = 1L;
+
+        Registration registration = Registration.builder()
+                .id(registrationId)
+                .status("PENDING")
+                .build();
+
+        when(registrationRepository.findById(registrationId))
+                .thenReturn(Optional.of(registration));
+
+        assertThrows(
+                BadRequestException.class,
+                () -> registrationService.rejectRegistration(registrationId, "  ")
+        );
+
+        verify(registrationRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowResourceNotFoundWhenRejectingUnknownRegistration() {
+
+        Long registrationId = 1L;
+
+        when(registrationRepository.findById(registrationId))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> registrationService.rejectRegistration(registrationId, "reason")
+        );
+
+        verify(registrationRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowBadRequestWhenVehicleAlreadyHasRegistration() {
+
+        User user = User.builder()
+                .id(1L)
+                .build();
+
+        Vehicle vehicle = Vehicle.builder()
+                .id(1L)
+                .owner(user)
+                .build();
+
+        Registration registration = Registration.builder()
+                .vehicle(vehicle)
+                .build();
+
+        Registration existingRegistration = Registration.builder()
+                .id(5L)
+                .vehicle(vehicle)
+                .build();
+
+        when(vehicleRepository.findById(vehicle.getId()))
+                .thenReturn(Optional.of(vehicle));
+
+        when(registrationRepository.findByVehicleId(vehicle.getId()))
+                .thenReturn(Optional.of(existingRegistration));
+
+        assertThrows(
+                BadRequestException.class,
+                () -> registrationService.registerVehicle(registration)
+        );
+
+        verify(registrationRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldGetRegistrationByVehicleIdSuccessfully() {
+
+        Long vehicleId = 1L;
+
+        User user = User.builder().id(1L).build();
+
+        Vehicle vehicle = Vehicle.builder()
+                .id(vehicleId)
+                .owner(user)
+                .build();
+
+        Registration registration = Registration.builder()
+                .id(1L)
+                .vehicle(vehicle)
+                .user(user)
+                .registrationNumber("REG123456")
+                .status("APPROVED")
+                .build();
+
+        when(registrationRepository.findByVehicleId(vehicleId))
+                .thenReturn(Optional.of(registration));
+
+        RegistrationResponseDTO response =
+                registrationService.getRegistrationByVehicleId(vehicleId);
+
+        assertNotNull(response);
+        assertEquals("REG123456", response.getRegistrationNumber());
+
+        verify(registrationRepository).findByVehicleId(vehicleId);
+    }
+
+    @Test
+    void shouldThrowResourceNotFoundWhenNoRegistrationForVehicle() {
+
+        Long vehicleId = 1L;
+
+        when(registrationRepository.findByVehicleId(vehicleId))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> registrationService.getRegistrationByVehicleId(vehicleId)
+        );
+    }
+
+    @Test
+    void shouldGetRegistrationByRegistrationNumberSuccessfully() {
+
+        String registrationNumber = "REG123456";
+
+        User user = User.builder().id(1L).build();
+
+        Vehicle vehicle = Vehicle.builder()
+                .id(1L)
+                .owner(user)
+                .build();
+
+        Registration registration = Registration.builder()
+                .id(1L)
+                .vehicle(vehicle)
+                .user(user)
+                .registrationNumber(registrationNumber)
+                .status("APPROVED")
+                .build();
+
+        when(registrationRepository.findByRegistrationNumber(registrationNumber))
+                .thenReturn(Optional.of(registration));
+
+        RegistrationResponseDTO response =
+                registrationService.getRegistrationByRegistrationNumber(registrationNumber);
+
+        assertNotNull(response);
+        assertEquals(registrationNumber, response.getRegistrationNumber());
+
+        verify(registrationRepository).findByRegistrationNumber(registrationNumber);
+    }
+
+    @Test
+    void shouldThrowResourceNotFoundWhenRegistrationNumberDoesNotExist() {
+
+        String registrationNumber = "UNKNOWN";
+
+        when(registrationRepository.findByRegistrationNumber(registrationNumber))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> registrationService.getRegistrationByRegistrationNumber(registrationNumber)
+        );
+    }
+
+    @Test
+    void shouldGetUserRegistrationsPagedSuccessfully() {
+
+        Long userId = 1L;
+
+        User user = User.builder().id(userId).build();
+
+        Vehicle vehicle = Vehicle.builder()
+                .id(10L)
+                .owner(user)
+                .build();
+
+        Registration registration = Registration.builder()
+                .id(1L)
+                .vehicle(vehicle)
+                .user(user)
+                .registrationNumber("REG123456")
+                .status("APPROVED")
+                .build();
+
+        org.springframework.data.domain.Pageable pageable =
+                org.springframework.data.domain.PageRequest.of(0, 10);
+
+        when(registrationRepository.findByUserId(userId, pageable))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(
+                        List.of(registration)));
+
+        org.springframework.data.domain.Page<RegistrationResponseDTO> response =
+                registrationService.getUserRegistrations(userId, pageable);
+
+        assertNotNull(response);
+        assertEquals(1, response.getTotalElements());
+
+        verify(registrationRepository).findByUserId(userId, pageable);
     }
 }

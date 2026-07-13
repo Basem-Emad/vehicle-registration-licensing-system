@@ -14,6 +14,8 @@ import com.vrls.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -114,4 +116,92 @@ public class FineServiceImpl implements FineService {
                 .issuedByUsername(fine.getIssuedBy().getUsername())
                 .build();
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FineResponseDTO> getCurrentUserFines() {
+
+        User currentUser = userService.getCurrentUser();
+
+        return fineRepository.findByUserId(currentUser.getId())
+                .stream()
+                .map(this::mapToResponseDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FineResponseDTO> getCurrentUserUnpaidFines() {
+
+        User currentUser = userService.getCurrentUser();
+
+        return fineRepository.findByUserIdAndPaymentStatus(
+                        currentUser.getId(),
+                        "UNPAID")
+                .stream()
+                .map(this::mapToResponseDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FineResponseDTO> getAllFines() {
+
+        return fineRepository.findAll()
+                .stream()
+                .map(this::mapToResponseDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FineResponseDTO> getFinesByStatus(String status) {
+
+        return fineRepository.findByStatus(status)
+                .stream()
+                .map(this::mapToResponseDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FineResponseDTO> getFinesByPaymentStatus(String paymentStatus) {
+
+        return fineRepository.findByPaymentStatus(paymentStatus)
+                .stream()
+                .map(this::mapToResponseDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<FineResponseDTO> getUserAllFines(
+            Long userId,
+            Pageable pageable) {
+
+        return fineRepository.findByUserId(userId, pageable)
+                .map(this::mapToResponseDTO);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<FineResponseDTO> getFinesByPaymentStatus(
+            String paymentStatus,
+            Pageable pageable) {
+
+        return fineRepository.findByPaymentStatus(paymentStatus, pageable)
+                .map(this::mapToResponseDTO);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<FineResponseDTO> getFinesByStatus(
+            String status,
+            Pageable pageable) {
+
+        return fineRepository.findByStatus(status, pageable)
+                .map(this::mapToResponseDTO);
+    }
+
+
 }

@@ -64,6 +64,7 @@ class InspectionServiceImplTest {
         Vehicle vehicle = Vehicle.builder()
                 .id(1L)
                 .owner(owner)
+                .status("ACTIVE")
                 .build();
 
         Inspection inspection = Inspection.builder()
@@ -116,6 +117,54 @@ class InspectionServiceImplTest {
         );
 
         verify(vehicleRepository).findById(dto.getVehicleId());
+        verify(userService, never()).getCurrentUser();
+        verify(inspectionRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowBadRequestWhenVehicleIsNotActive() {
+
+        ScheduleInspectionRequestDTO dto = new ScheduleInspectionRequestDTO();
+        dto.setVehicleId(1L);
+        dto.setAppointmentDate(LocalDate.now().plusDays(5));
+
+        Vehicle vehicle = Vehicle.builder()
+                .id(1L)
+                .status("PENDING_APPROVAL")
+                .build();
+
+        when(vehicleRepository.findById(dto.getVehicleId()))
+                .thenReturn(Optional.of(vehicle));
+
+        assertThrows(
+                com.vrls.exception.BadRequestException.class,
+                () -> inspectionService.scheduleInspection(dto)
+        );
+
+        verify(userService, never()).getCurrentUser();
+        verify(inspectionRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowBadRequestWhenAppointmentDateIsInThePast() {
+
+        ScheduleInspectionRequestDTO dto = new ScheduleInspectionRequestDTO();
+        dto.setVehicleId(1L);
+        dto.setAppointmentDate(LocalDate.now().minusDays(1));
+
+        Vehicle vehicle = Vehicle.builder()
+                .id(1L)
+                .status("ACTIVE")
+                .build();
+
+        when(vehicleRepository.findById(dto.getVehicleId()))
+                .thenReturn(Optional.of(vehicle));
+
+        assertThrows(
+                com.vrls.exception.BadRequestException.class,
+                () -> inspectionService.scheduleInspection(dto)
+        );
+
         verify(userService, never()).getCurrentUser();
         verify(inspectionRepository, never()).save(any());
     }
@@ -213,6 +262,30 @@ class InspectionServiceImplTest {
 
         verify(inspectionRepository).findById(inspectionId);
         verify(inspectionRepository).save(any(Inspection.class));
+    }
+
+    @Test
+    void shouldThrowBadRequestWhenInspectionAlreadyCompleted() {
+
+        Long inspectionId = 1L;
+
+        Inspection inspection = Inspection.builder()
+                .id(inspectionId)
+                .status("PASSED")
+                .build();
+
+        CompleteInspectionRequestDTO dto = new CompleteInspectionRequestDTO();
+        dto.setIsPassed(true);
+
+        when(inspectionRepository.findById(inspectionId))
+                .thenReturn(Optional.of(inspection));
+
+        assertThrows(
+                com.vrls.exception.BadRequestException.class,
+                () -> inspectionService.completeInspection(inspectionId, dto)
+        );
+
+        verify(inspectionRepository, never()).save(any());
     }
 
     @Test
@@ -330,5 +403,64 @@ class InspectionServiceImplTest {
         assertEquals("PASSED", response.get(0).getStatus());
 
         verify(inspectionRepository).findByVehicleId(vehicleId);
+    }
+
+    @Test
+    void shouldGetUpcomingInspectionsSuccessfully() {
+
+        Vehicle vehicle = Vehicle.builder()
+                .id(1L)
+                .build();
+
+        Inspection inspection = Inspection.builder()
+                .id(1L)
+                .vehicle(vehicle)
+                .status("PASSED")
+                .nextInspectionDate(LocalDate.now().plusDays(10))
+                .build();
+
+        when(inspectionRepository.findByNextInspectionDateBetween(
+                any(LocalDate.class), any(LocalDate.class)))
+                .thenReturn(List.of(inspection));
+
+        List<InspectionResponseDTO> response =
+                inspectionService.getUpcomingInspections();
+
+        assertNotNull(response);
+        assertEquals(1, response.size());
+
+        verify(inspectionRepository).findByNextInspectionDateBetween(
+                any(LocalDate.class), any(LocalDate.class));
+    }
+
+    @Test
+    void shouldGetVehicleInspectionsPagedSuccessfully() {
+
+        Long vehicleId = 1L;
+
+        Vehicle vehicle = Vehicle.builder()
+                .id(vehicleId)
+                .build();
+
+        Inspection inspection = Inspection.builder()
+                .id(1L)
+                .vehicle(vehicle)
+                .status("PASSED")
+                .build();
+
+        org.springframework.data.domain.Pageable pageable =
+                org.springframework.data.domain.PageRequest.of(0, 10);
+
+        when(inspectionRepository.findByVehicleId(vehicleId, pageable))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(
+                        List.of(inspection)));
+
+        org.springframework.data.domain.Page<InspectionResponseDTO> response =
+                inspectionService.getVehicleInspections(vehicleId, pageable);
+
+        assertNotNull(response);
+        assertEquals(1, response.getTotalElements());
+
+        verify(inspectionRepository).findByVehicleId(vehicleId, pageable);
     }
 }

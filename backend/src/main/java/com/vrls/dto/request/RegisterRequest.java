@@ -2,6 +2,7 @@ package com.vrls.dto.request;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -14,6 +15,7 @@ public class RegisterRequest {
 
     @NotBlank(message = "Username is required")
     @Size(min = 4, max = 50, message = "Username must be between 4 and 50 characters")
+    @Pattern(regexp = "^[a-zA-Z0-9_]+$", message = "Username can only contain letters, numbers and underscores")
     private String username;
 
     @NotBlank(message = "Email is required")
@@ -34,10 +36,10 @@ public class RegisterRequest {
     private String lastName;
 
     @NotBlank(message = "National ID is required")
-    @Size(max = 50, message = "National ID must not exceed 50 characters")
+    @Pattern(regexp = "^\\d{14}$", message = "National ID must contain exactly 14 digits")
     private String nationalId;
 
     @NotBlank(message = "Phone number is required")
-    @Size(max = 20, message = "Phone number must not exceed 20 characters")
+    @Pattern(regexp = "^01[0125]\\d{8}$", message = "Invalid Egyptian phone number")
     private String phoneNumber;
 }

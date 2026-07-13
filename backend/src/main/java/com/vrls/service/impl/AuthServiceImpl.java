@@ -2,12 +2,14 @@ package com.vrls.service.impl;
 
 import com.vrls.config.JwtTokenProvider;
 import com.vrls.dto.request.LoginRequest;
+import com.vrls.dto.request.RegisterRequest;
 import com.vrls.dto.response.AuthResponse;
 import com.vrls.entity.Role;
 import com.vrls.entity.User;
 import com.vrls.exception.DuplicateResourceException;
 import com.vrls.exception.InvalidCredentialsException;
 import com.vrls.exception.ResourceNotFoundException;
+import com.vrls.exception.UnauthorizedException;
 import com.vrls.repository.RoleRepository;
 import com.vrls.repository.UserRepository;
 import com.vrls.service.AuthService;
@@ -31,8 +33,13 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
+
         User user = userRepository.findByUsername(request.getUsername())
                 .orElseThrow(() -> new InvalidCredentialsException("Invalid username or password"));
+
+        if (!user.isActive()) {
+            throw new UnauthorizedException("User account is disabled");
+        }
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             throw new InvalidCredentialsException("Invalid username or password");
@@ -50,7 +57,7 @@ public class AuthServiceImpl implements AuthService {
                 .email(user.getEmail())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
-                .token(token)
+                .accessToken(token)
                 .roles(roles)
                 .expiresIn(86400000L)
                 .build();
@@ -58,27 +65,29 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public void registerUser(String username, String email, String password, String firstName,
-                             String lastName, String nationalId, String phoneNumber) {
+    public void registerUser(RegisterRequest request) {
 
-        if (userRepository.existsByUsername(username)) {
+        if (userRepository.existsByUsername(request.getUsername())) {
             throw new DuplicateResourceException("Username is already taken");
         }
-        if (userRepository.existsByEmail(email)) {
+
+        if (userRepository.existsByEmail(request.getEmail())) {
             throw new DuplicateResourceException("Email is already registered");
         }
 
         Role defaultRole = roleRepository.findByRoleName("ROLE_USER")
-                .orElseThrow(() -> new ResourceNotFoundException("Default role ROLE_USER not found in the system"));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Default role ROLE_USER not found in the system"));
 
         User user = User.builder()
-                .username(username)
-                .email(email)
-                .passwordHash(passwordEncoder.encode(password))
-                .firstName(firstName)
-                .lastName(lastName)
-                .nationalId(nationalId)
-                .phoneNumber(phoneNumber)
+                .username(request.getUsername())
+                .email(request.getEmail())
+                .passwordHash(passwordEncoder.encode(request.getPassword()))
+                .firstName(request.getFirstName())
+                .lastName(request.getLastName())
+                .nationalId(request.getNationalId())
+                .phoneNumber(request.getPhoneNumber())
                 .isActive(true)
                 .isEmailVerified(false)
                 .roles(Set.of(defaultRole))

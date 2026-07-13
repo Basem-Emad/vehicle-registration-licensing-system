@@ -7,10 +7,13 @@ import com.vrls.repository.VehicleRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -34,11 +37,11 @@ class VehicleIntegrationTest extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.message",
                         is("Vehicle registration initiated successfully")))
                 .andExpect(jsonPath("$.data.vin",
-                        is("VIN123456789")))
+                        is("1HGCM82633A123456")))
                 .andExpect(jsonPath("$.data.status",
                         is("PENDING_APPROVAL")));
 
-        Vehicle vehicle = vehicleRepository.findByVin("VIN123456789")
+        Vehicle vehicle = vehicleRepository.findByVin("1HGCM82633A123456")
                 .orElseThrow();
 
         assertEquals("Toyota", vehicle.getMake());
@@ -141,7 +144,7 @@ class VehicleIntegrationTest extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data.length()", is(1)))
                 .andExpect(jsonPath("$.data[0].vin",
-                        is("VIN123456789")));
+                        is("1HGCM82633A123456")));
     }
 
     @Test
@@ -202,6 +205,206 @@ class VehicleIntegrationTest extends BaseIntegrationTest {
 
         putJsonWithToken(
                 "/vehicles/" + vehicle.getId() + "/approve",
+                token
+        )
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldReturnAllVehiclesForAdmin() throws Exception {
+
+        String adminToken = loginAsAdmin();
+
+        User user = userRepository.findByUsername(USERNAME)
+                .orElseThrow();
+
+        createVehicle(user);
+
+        getJsonWithToken("/vehicles", adminToken)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.message",
+                        is("All vehicles retrieved successfully")))
+                .andExpect(jsonPath("$.data.content.length()", is(1)));
+    }
+
+    @Test
+    void shouldReturn403WhenUserRequestsAllVehicles() throws Exception {
+
+        getJsonWithToken("/vehicles", token)
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldFailGetAllVehiclesWithoutAuthentication() throws Exception {
+
+        mockMvc.perform(get("/vehicles"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldUpdateVehicleSuccessfully() throws Exception {
+
+        User user = userRepository.findByUsername(USERNAME)
+                .orElseThrow();
+
+        Vehicle vehicle = createVehicle(user);
+
+        VehicleRequestDTO request = createVehicleRequest();
+        request.setVin("1HGCM82633A123456");
+        request.setColor("Black");
+
+        putJsonWithToken(
+                "/vehicles/" + vehicle.getId(),
+                request,
+                token)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.message",
+                        is("Vehicle updated successfully")))
+                .andExpect(jsonPath("$.data.color",
+                        is("Black")));
+
+        Vehicle updated = vehicleRepository.findById(vehicle.getId())
+                .orElseThrow();
+
+        assertEquals("Black", updated.getColor());
+        assertEquals("PENDING_APPROVAL", updated.getStatus());
+    }
+
+    @Test
+    void shouldReturn404WhenUpdatingVehicleOwnedByAnotherUser() throws Exception {
+
+        User owner = userRepository.findByUsername(USERNAME)
+                .orElseThrow();
+
+        Vehicle vehicle = createVehicle(owner);
+
+        String officerToken = loginAsOfficer();
+
+        VehicleRequestDTO request = createVehicleRequest();
+
+        putJsonWithToken(
+                "/vehicles/" + vehicle.getId(),
+                request,
+                officerToken)
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldFailUpdateVehicleWithoutAuthentication() throws Exception {
+
+        User user = userRepository.findByUsername(USERNAME)
+                .orElseThrow();
+
+        Vehicle vehicle = createVehicle(user);
+
+        VehicleRequestDTO request = createVehicleRequest();
+
+        mockMvc.perform(
+                        put("/vehicles/" + vehicle.getId())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(asJson(request)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldDeleteVehicleSuccessfully() throws Exception {
+
+        User user = userRepository.findByUsername(USERNAME)
+                .orElseThrow();
+
+        Vehicle vehicle = createVehicle(user);
+
+        mockMvc.perform(
+                        delete("/vehicles/" + vehicle.getId())
+                                .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.message",
+                        is("Vehicle deleted successfully")));
+
+        assertTrue(vehicleRepository.findById(vehicle.getId()).isEmpty());
+    }
+
+    @Test
+    void shouldReturn404WhenDeletingVehicleOwnedByAnotherUser() throws Exception {
+
+        User owner = userRepository.findByUsername(USERNAME)
+                .orElseThrow();
+
+        Vehicle vehicle = createVehicle(owner);
+
+        String officerToken = loginAsOfficer();
+
+        mockMvc.perform(
+                        delete("/vehicles/" + vehicle.getId())
+                                .header("Authorization", "Bearer " + officerToken))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldFailDeleteVehicleWithoutAuthentication() throws Exception {
+
+        User user = userRepository.findByUsername(USERNAME)
+                .orElseThrow();
+
+        Vehicle vehicle = createVehicle(user);
+
+        mockMvc.perform(
+                        delete("/vehicles/" + vehicle.getId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldRejectVehicleSuccessfully() throws Exception {
+
+        String adminToken = loginAsAdmin();
+
+        User user = userRepository.findByUsername(USERNAME)
+                .orElseThrow();
+
+        Vehicle vehicle = createVehicle(user);
+
+        putJsonWithToken(
+                "/vehicles/" + vehicle.getId() + "/reject",
+                adminToken
+        )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.message",
+                        is("Vehicle rejected successfully")))
+                .andExpect(jsonPath("$.data.status",
+                        is("REJECTED")));
+
+        Vehicle updated =
+                vehicleRepository.findById(vehicle.getId()).orElseThrow();
+
+        assertEquals("REJECTED", updated.getStatus());
+    }
+
+    @Test
+    void shouldReturn404WhenRejectingUnknownVehicle() throws Exception {
+
+        String adminToken = loginAsAdmin();
+
+        putJsonWithToken(
+                "/vehicles/999999/reject",
+                adminToken
+        )
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldReturn403WhenUserTriesToRejectVehicle() throws Exception {
+
+        User user = userRepository.findByUsername(USERNAME)
+                .orElseThrow();
+
+        Vehicle vehicle = createVehicle(user);
+
+        putJsonWithToken(
+                "/vehicles/" + vehicle.getId() + "/reject",
                 token
         )
                 .andExpect(status().isForbidden());

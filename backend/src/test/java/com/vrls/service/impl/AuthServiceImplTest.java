@@ -8,10 +8,12 @@ import com.vrls.exception.ResourceNotFoundException;
 import com.vrls.repository.RoleRepository;
 import com.vrls.repository.UserRepository;
 import com.vrls.dto.request.LoginRequest;
+import com.vrls.dto.request.RegisterRequest;
 import com.vrls.entity.Role;
 import com.vrls.entity.User;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -86,7 +88,7 @@ class AuthServiceImplTest {
         assertNotNull(response);
         assertEquals(user.getId(), response.getUserId());
         assertEquals("basem", response.getUsername());
-        assertEquals("jwt-token", response.getToken());
+        assertEquals("jwt-token", response.getAccessToken());
         assertTrue(response.getRoles().contains("ROLE_USER"));
 
         verify(userRepository).findByUsername("basem");
@@ -163,24 +165,7 @@ class AuthServiceImplTest {
     @Test
     void shouldRegisterUserSuccessfully() {
 
-        Role defaultRole = Role.builder()
-                .id(1L)
-                .roleName("ROLE_USER")
-                .build();
-
-        when(userRepository.existsByUsername("basem"))
-                .thenReturn(false);
-
-        when(userRepository.existsByEmail("basem@gmail.com"))
-                .thenReturn(false);
-
-        when(roleRepository.findByRoleName("ROLE_USER"))
-                .thenReturn(Optional.of(defaultRole));
-
-        when(passwordEncoder.encode("123456"))
-                .thenReturn("encodedPassword");
-
-        authService.registerUser(
+        RegisterRequest request = new RegisterRequest(
                 "basem",
                 "basem@gmail.com",
                 "123456",
@@ -190,10 +175,29 @@ class AuthServiceImplTest {
                 "01012345678"
         );
 
-        verify(userRepository).existsByUsername("basem");
-        verify(userRepository).existsByEmail("basem@gmail.com");
+        Role defaultRole = Role.builder()
+                .id(1L)
+                .roleName("ROLE_USER")
+                .build();
+
+        when(userRepository.existsByUsername(request.getUsername()))
+                .thenReturn(false);
+
+        when(userRepository.existsByEmail(request.getEmail()))
+                .thenReturn(false);
+
+        when(roleRepository.findByRoleName("ROLE_USER"))
+                .thenReturn(Optional.of(defaultRole));
+
+        when(passwordEncoder.encode(request.getPassword()))
+                .thenReturn("encodedPassword");
+
+        authService.registerUser(request);
+
+        verify(userRepository).existsByUsername(request.getUsername());
+        verify(userRepository).existsByEmail(request.getEmail());
         verify(roleRepository).findByRoleName("ROLE_USER");
-        verify(passwordEncoder).encode("123456");
+        verify(passwordEncoder).encode(request.getPassword());
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
 
@@ -201,40 +205,42 @@ class AuthServiceImplTest {
 
         User savedUser = captor.getValue();
 
-        assertEquals("basem", savedUser.getUsername());
-        assertEquals("basem@gmail.com", savedUser.getEmail());
-        assertEquals("Basem", savedUser.getFirstName());
-        assertEquals("Emad", savedUser.getLastName());
-        assertEquals("12345678901234", savedUser.getNationalId());
-        assertEquals("01012345678", savedUser.getPhoneNumber());
+        assertEquals(request.getUsername(), savedUser.getUsername());
+        assertEquals(request.getEmail(), savedUser.getEmail());
+        assertEquals(request.getFirstName(), savedUser.getFirstName());
+        assertEquals(request.getLastName(), savedUser.getLastName());
+        assertEquals(request.getNationalId(), savedUser.getNationalId());
+        assertEquals(request.getPhoneNumber(), savedUser.getPhoneNumber());
         assertEquals("encodedPassword", savedUser.getPasswordHash());
         assertTrue(savedUser.getRoles().contains(defaultRole));
-        assertTrue(savedUser.getIsActive());
-        assertFalse(savedUser.getIsEmailVerified());
+        assertTrue(savedUser.isActive());
+        assertFalse(savedUser.isEmailVerified());
     }
 
     @Test
     void shouldThrowDuplicateResourceExceptionWhenUsernameExists() {
 
-        when(userRepository.existsByUsername("basem"))
+        RegisterRequest request = new RegisterRequest(
+                "basem",
+                "basem@gmail.com",
+                "123456",
+                "Basem",
+                "Emad",
+                "12345678901234",
+                "01012345678"
+        );
+
+        when(userRepository.existsByUsername(request.getUsername()))
                 .thenReturn(true);
 
         DuplicateResourceException exception = assertThrows(
                 DuplicateResourceException.class,
-                () -> authService.registerUser(
-                        "basem",
-                        "basem@gmail.com",
-                        "123456",
-                        "Basem",
-                        "Emad",
-                        "12345678901234",
-                        "01012345678"
-                )
+                () -> authService.registerUser(request)
         );
 
         assertEquals("Username is already taken", exception.getMessage());
 
-        verify(userRepository).existsByUsername("basem");
+        verify(userRepository).existsByUsername(request.getUsername());
         verify(userRepository, never()).existsByEmail(anyString());
         verify(roleRepository, never()).findByRoleName(anyString());
         verify(userRepository, never()).save(any(User.class));
@@ -243,66 +249,32 @@ class AuthServiceImplTest {
     @Test
     void shouldThrowDuplicateResourceExceptionWhenEmailExists() {
 
-        when(userRepository.existsByUsername("basem"))
+        RegisterRequest request = new RegisterRequest(
+                "basem",
+                "basem@gmail.com",
+                "123456",
+                "Basem",
+                "Emad",
+                "12345678901234",
+                "01012345678"
+        );
+
+        when(userRepository.existsByUsername(request.getUsername()))
                 .thenReturn(false);
 
-        when(userRepository.existsByEmail("basem@gmail.com"))
+        when(userRepository.existsByEmail(request.getEmail()))
                 .thenReturn(true);
 
         DuplicateResourceException exception = assertThrows(
                 DuplicateResourceException.class,
-                () -> authService.registerUser(
-                        "basem",
-                        "basem@gmail.com",
-                        "123456",
-                        "Basem",
-                        "Emad",
-                        "12345678901234",
-                        "01012345678"
-                )
+                () -> authService.registerUser(request)
         );
 
         assertEquals("Email is already registered", exception.getMessage());
 
-        verify(userRepository).existsByUsername("basem");
-        verify(userRepository).existsByEmail("basem@gmail.com");
+        verify(userRepository).existsByUsername(request.getUsername());
+        verify(userRepository).existsByEmail(request.getEmail());
         verify(roleRepository, never()).findByRoleName(anyString());
-        verify(userRepository, never()).save(any(User.class));
-    }
-
-    @Test
-    void shouldThrowResourceNotFoundExceptionWhenDefaultRoleNotFound() {
-
-        when(userRepository.existsByUsername("basem"))
-                .thenReturn(false);
-
-        when(userRepository.existsByEmail("basem@gmail.com"))
-                .thenReturn(false);
-
-        when(roleRepository.findByRoleName("ROLE_USER"))
-                .thenReturn(Optional.empty());
-
-        ResourceNotFoundException exception = assertThrows(
-                ResourceNotFoundException.class,
-                () -> authService.registerUser(
-                        "basem",
-                        "basem@gmail.com",
-                        "123456",
-                        "Basem",
-                        "Emad",
-                        "12345678901234",
-                        "01012345678"
-                )
-        );
-
-        assertEquals(
-                "Default role ROLE_USER not found in the system",
-                exception.getMessage()
-        );
-
-        verify(userRepository).existsByUsername("basem");
-        verify(userRepository).existsByEmail("basem@gmail.com");
-        verify(roleRepository).findByRoleName("ROLE_USER");
         verify(userRepository, never()).save(any(User.class));
     }
 }

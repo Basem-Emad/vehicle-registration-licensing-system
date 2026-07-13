@@ -9,6 +9,8 @@ import com.vrls.repository.RegistrationRepository;
 import com.vrls.repository.VehicleRepository;
 import com.vrls.service.RegistrationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +31,11 @@ public class RegistrationServiceImpl implements RegistrationService {
     public RegistrationResponseDTO registerVehicle(Registration registration) {
         Vehicle vehicle = vehicleRepository.findById(registration.getVehicle().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found"));
-
+        if (registrationRepository.findByVehicleId(vehicle.getId()).isPresent()) {
+            throw new BadRequestException(
+                    "Vehicle already has a registration");
+        }
+        registration.setVehicle(vehicle);
         registration.setRegistrationNumber(UUID.randomUUID().toString().substring(0, 10).toUpperCase());
         registration.setStatus("PENDING");
         registration.setRegistrationDate(LocalDate.now());
@@ -56,6 +62,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         if (!"PENDING".equals(registration.getStatus())) {
             throw new BadRequestException("Only pending registrations can be approved");
         }
+        registration.setRejectionReason(null);
         registration.setStatus("APPROVED");
         return mapToResponseDTO(registrationRepository.save(registration));
     }
@@ -65,7 +72,15 @@ public class RegistrationServiceImpl implements RegistrationService {
     public RegistrationResponseDTO rejectRegistration(Long id, String reason) {
         Registration registration = registrationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Registration not found"));
+        if ("APPROVED".equals(registration.getStatus())) {
+            throw new BadRequestException(
+                    "Approved registration cannot be rejected");
+        }
 
+        if (reason == null || reason.isBlank()) {
+            throw new BadRequestException(
+                    "Rejection reason is required");
+        }
         registration.setStatus("REJECTED");
         registration.setRejectionReason(reason);
         return mapToResponseDTO(registrationRepository.save(registration));
@@ -82,10 +97,14 @@ public class RegistrationServiceImpl implements RegistrationService {
     @Override
     @Transactional(readOnly = true)
     public List<RegistrationResponseDTO> getExpiredRegistrations() {
-        return registrationRepository.findAll().stream()
-                .filter(reg -> reg.getExpiryDate().isBefore(LocalDate.now()) && "APPROVED".equals(reg.getStatus()))
+
+        return registrationRepository
+                .findByExpiryDateBefore(LocalDate.now())
+                .stream()
+                .filter(reg ->
+                        "APPROVED".equals(reg.getStatus()))
                 .map(this::mapToResponseDTO)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     private RegistrationResponseDTO mapToResponseDTO(Registration reg) {
@@ -98,4 +117,47 @@ public class RegistrationServiceImpl implements RegistrationService {
                 .vehicleId(reg.getVehicle() != null ? reg.getVehicle().getId() : null)
                 .build();
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public RegistrationResponseDTO getRegistrationByVehicleId(
+            Long vehicleId) {
+
+        Registration registration =
+                registrationRepository
+                        .findByVehicleId(vehicleId)
+                        .orElseThrow(() ->
+                                new ResourceNotFoundException(
+                                        "Registration not found for vehicle"));
+
+        return mapToResponseDTO(registration);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public RegistrationResponseDTO getRegistrationByRegistrationNumber(
+            String registrationNumber) {
+
+        Registration registration =
+                registrationRepository
+                        .findByRegistrationNumber(registrationNumber)
+                        .orElseThrow(() ->
+                                new ResourceNotFoundException(
+                                        "Registration not found"));
+
+        return mapToResponseDTO(registration);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<RegistrationResponseDTO> getUserRegistrations(
+            Long userId,
+            Pageable pageable) {
+
+        return registrationRepository
+                .findByUserId(userId, pageable)
+                .map(this::mapToResponseDTO);
+    }
+
+
 }

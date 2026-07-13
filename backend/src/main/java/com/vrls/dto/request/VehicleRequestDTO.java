@@ -1,16 +1,13 @@
 package com.vrls.dto.request;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import lombok.Data;
 
 @Data
 public class VehicleRequestDTO {
 
     @NotBlank(message = "VIN (Vehicle Identification Number) is required")
-    @Size(max = 50, message = "VIN must not exceed 50 characters")
+    @Size(min = 17, max = 17, message = "VIN must contain exactly 17 characters")
     private String vin;
 
     @NotBlank(message = "Make is required")
@@ -23,6 +20,7 @@ public class VehicleRequestDTO {
 
     @NotNull(message = "Year is required")
     @Min(value = 1900, message = "Year must be valid")
+    @Max(value = 2100, message = "Year must not exceed 2100")
     private Integer year;
 
     @Size(max = 50, message = "Color must not exceed 50 characters")

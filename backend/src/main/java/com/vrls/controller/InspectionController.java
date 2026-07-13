@@ -70,7 +70,8 @@ public class InspectionController {
     })
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'INSPECTOR')")
-    public ResponseEntity<ApiResponseDTO<InspectionResponseDTO>> getInspection(@PathVariable Long id) {
+    public ResponseEntity<ApiResponseDTO<InspectionResponseDTO>> getInspection(
+            @PathVariable Long id) {
         InspectionResponseDTO response = inspectionService.getInspectionById(id);
         return ResponseEntity.ok(ApiResponseDTO.success("Inspection retrieved successfully", response));
     }

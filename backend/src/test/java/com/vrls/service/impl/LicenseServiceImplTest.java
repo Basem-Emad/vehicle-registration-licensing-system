@@ -9,6 +9,7 @@ import com.vrls.exception.BadRequestException;
 import com.vrls.exception.ResourceNotFoundException;
 import com.vrls.repository.LicenseRepository;
 import com.vrls.repository.UserRepository;
+import com.vrls.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -18,6 +19,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -30,6 +36,9 @@ class LicenseServiceImplTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private UserService userService;
 
     @InjectMocks
     private LicenseServiceImpl licenseService;
@@ -194,7 +203,7 @@ class LicenseServiceImplTest {
                 .feePaid(true)
                 .build();
 
-        when(licenseRepository.findExpiredLicenses(any(LocalDate.class)))
+        when(licenseRepository.findByExpiryDateBefore(any(LocalDate.class)))
                 .thenReturn(List.of(license));
 
         List<LicenseResponseDTO> response =
@@ -203,7 +212,7 @@ class LicenseServiceImplTest {
         assertEquals(1, response.size());
 
         verify(licenseRepository)
-                .findExpiredLicenses(any(LocalDate.class));
+                .findByExpiryDateBefore(any(LocalDate.class));
     }
 
 
@@ -223,12 +232,13 @@ class LicenseServiceImplTest {
                 .user(user)
                 .licenseClass("B")
                 .notes("Old")
+                .status("ACTIVE")
                 .issueDate(LocalDate.now())
                 .expiryDate(LocalDate.now())
                 .build();
 
-        when(userRepository.findById(1L))
-                .thenReturn(Optional.of(user));
+        when(userService.getCurrentUser())
+                .thenReturn(user);
 
         when(licenseRepository.findByUserId(1L))
                 .thenReturn(Optional.of(license));
@@ -237,11 +247,121 @@ class LicenseServiceImplTest {
                 .thenReturn(license);
 
         LicenseResponseDTO response =
-                licenseService.renewLicense(1L, dto);
+                licenseService.renewLicense(dto);
 
         assertNotNull(response);
 
+        verify(userService).getCurrentUser();
+        verify(licenseRepository).findByUserId(1L);
         verify(licenseRepository).save(any());
+    }
+
+    @Test
+    void shouldThrowResourceNotFoundWhenRenewingLicenseThatDoesNotExist() {
+
+        User user = User.builder()
+                .id(1L)
+                .build();
+
+        RenewLicenseRequestDTO dto = new RenewLicenseRequestDTO();
+        dto.setLicenseClass("C");
+
+        when(userService.getCurrentUser())
+                .thenReturn(user);
+
+        when(licenseRepository.findByUserId(1L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> licenseService.renewLicense(dto)
+        );
+
+        verify(licenseRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowBadRequestWhenRenewingNonActiveLicense() {
+
+        User user = User.builder()
+                .id(1L)
+                .build();
+
+        RenewLicenseRequestDTO dto = new RenewLicenseRequestDTO();
+        dto.setLicenseClass("C");
+
+        License license = License.builder()
+                .id(1L)
+                .user(user)
+                .licenseClass("B")
+                .status("EXPIRED")
+                .build();
+
+        when(userService.getCurrentUser())
+                .thenReturn(user);
+
+        when(licenseRepository.findByUserId(1L))
+                .thenReturn(Optional.of(license));
+
+        assertThrows(
+                BadRequestException.class,
+                () -> licenseService.renewLicense(dto)
+        );
+
+        verify(licenseRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldGetCurrentUserLicenseSuccessfully() {
+
+        User user = User.builder()
+                .id(1L)
+                .build();
+
+        License license = License.builder()
+                .id(1L)
+                .user(user)
+                .licenseNumber("LIC-123")
+                .licenseClass("B")
+                .status("ACTIVE")
+                .issueDate(LocalDate.now())
+                .expiryDate(LocalDate.now().plusYears(5))
+                .feePaid(false)
+                .build();
+
+        when(userService.getCurrentUser())
+                .thenReturn(user);
+
+        when(licenseRepository.findByUserId(1L))
+                .thenReturn(Optional.of(license));
+
+        LicenseResponseDTO response =
+                licenseService.getCurrentUserLicense();
+
+        assertNotNull(response);
+        assertEquals("LIC-123", response.getLicenseNumber());
+
+        verify(userService).getCurrentUser();
+        verify(licenseRepository).findByUserId(1L);
+    }
+
+    @Test
+    void shouldThrowResourceNotFoundWhenCurrentUserHasNoLicense() {
+
+        User user = User.builder()
+                .id(1L)
+                .build();
+
+        when(userService.getCurrentUser())
+                .thenReturn(user);
+
+        when(licenseRepository.findByUserId(1L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> licenseService.getCurrentUserLicense()
+        );
     }
 
 
@@ -310,6 +430,40 @@ class LicenseServiceImplTest {
         );
 
         verify(licenseRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldGetExpiredLicensesPagedSuccessfully() {
+
+        User user = User.builder()
+                .id(1L)
+                .build();
+
+        License license = License.builder()
+                .id(1L)
+                .user(user)
+                .licenseNumber("LIC-123")
+                .licenseClass("B")
+                .status("EXPIRED")
+                .issueDate(LocalDate.now().minusYears(6))
+                .expiryDate(LocalDate.now().minusDays(1))
+                .feePaid(true)
+                .build();
+
+        Pageable pageable = PageRequest.of(0, 10);
+
+        when(licenseRepository.findByExpiryDateBefore(
+                any(LocalDate.class), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(license)));
+
+        Page<LicenseResponseDTO> response =
+                licenseService.getExpiredLicenses(pageable);
+
+        assertNotNull(response);
+        assertEquals(1, response.getTotalElements());
+
+        verify(licenseRepository)
+                .findByExpiryDateBefore(any(LocalDate.class), eq(pageable));
     }
 
 }

@@ -6,7 +6,7 @@ import com.vrls.entity.User;
 import org.junit.jupiter.api.Test;
 
 import static org.hamcrest.Matchers.is;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -21,14 +21,17 @@ class AuthIntegrationTest extends BaseIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.message", is("User registered successfully")))
-                .andExpect(jsonPath("$.data")
-                        .value("User profile created and pending activation if required"));
+                .andExpect(jsonPath("$.data").doesNotExist());
 
         User savedUser = userRepository.findByUsername(USERNAME).orElseThrow();
 
         assertEquals(EMAIL, savedUser.getEmail());
         assertEquals("Basem", savedUser.getFirstName());
         assertEquals("Emad", savedUser.getLastName());
+        assertEquals("30201011234567", savedUser.getNationalId());
+        assertEquals("01012345678", savedUser.getPhoneNumber());
+        assertFalse(savedUser.isEmailVerified());
+        assertTrue(savedUser.isActive());
     }
 
     @Test
@@ -47,7 +50,7 @@ class AuthIntegrationTest extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.message", is("Login successful")))
                 .andExpect(jsonPath("$.data.username", is(USERNAME)))
                 .andExpect(jsonPath("$.data.email", is(EMAIL)))
-                .andExpect(jsonPath("$.data.token").isString());
+                .andExpect(jsonPath("$.data.accessToken").isString());
     }
 
     @Test

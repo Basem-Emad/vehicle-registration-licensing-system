@@ -61,7 +61,7 @@ class FineIntegrationTest extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.data.paymentStatus",
                         is("UNPAID")));
 
-        assertEquals(1, fineRepository.count());
+        assertEquals(1L, fineRepository.count());
 
         Fine fine = fineRepository.findAll().get(0);
 
@@ -71,6 +71,8 @@ class FineIntegrationTest extends BaseIntegrationTest {
         assertEquals("UNPAID", fine.getPaymentStatus());
         assertEquals("ISSUED", fine.getStatus());
         assertNotNull(fine.getFineNumber());
+        assertEquals(new BigDecimal("500"), fine.getFineAmount());
+        assertEquals(new BigDecimal("500"), fine.getTotalAmount());
     }
 
     @Test
@@ -91,29 +93,6 @@ class FineIntegrationTest extends BaseIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
-//    @Test
-//    void shouldReturn404WhenUserNotFound() throws Exception {
-//
-//        User owner = userRepository.findByUsername(USERNAME)
-//                .orElseThrow();
-//
-//        Vehicle vehicle = createVehicle(owner);
-//
-//        IssueFineRequestDTO request =
-//                createIssueFineRequest(
-//                        vehicle.getId(),
-//                        999999L);
-//
-//        String response = postJsonWithToken(
-//                "/fines/issue",
-//                request,
-//                officerToken)
-//                .andReturn()
-//                .getResponse()
-//                .getContentAsString();
-//
-//        System.out.println(response);
-//    }
     @Test
     void shouldReturn404WhenUserNotFound() throws Exception {
 
@@ -307,7 +286,7 @@ class FineIntegrationTest extends BaseIntegrationTest {
 
         getJsonWithToken(
                 "/fines/user/" + owner.getId(),
-                userToken)
+                officerToken)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.message",
@@ -323,13 +302,27 @@ class FineIntegrationTest extends BaseIntegrationTest {
 
         getJsonWithToken(
                 "/fines/user/" + owner.getId(),
-                userToken)
+                officerToken)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()", is(0)));
     }
 
     @Test
+    void shouldReturn403WhenUserRequestsUserFines() throws Exception {
+
+        User owner = userRepository.findByUsername(USERNAME)
+                .orElseThrow();
+
+        getJsonWithToken(
+                "/fines/user/" + owner.getId(),
+                userToken)
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void shouldReturnUserUnpaidFines() throws Exception {
+
+        String adminToken = loginAsAdmin();
 
         User owner = userRepository.findByUsername(USERNAME)
                 .orElseThrow();
@@ -343,7 +336,7 @@ class FineIntegrationTest extends BaseIntegrationTest {
 
         getJsonWithToken(
                 "/fines/user/" + owner.getId() + "/unpaid",
-                userToken)
+                adminToken)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.message",
@@ -354,14 +347,88 @@ class FineIntegrationTest extends BaseIntegrationTest {
     @Test
     void shouldReturnEmptyUserUnpaidFines() throws Exception {
 
+        String adminToken = loginAsAdmin();
+
         User owner = userRepository.findByUsername(USERNAME)
                 .orElseThrow();
 
         getJsonWithToken(
                 "/fines/user/" + owner.getId() + "/unpaid",
-                userToken)
+                adminToken)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()", is(0)));
+    }
+
+    @Test
+    void shouldReturn403WhenOfficerRequestsUserUnpaidFines() throws Exception {
+
+        User owner = userRepository.findByUsername(USERNAME)
+                .orElseThrow();
+
+        getJsonWithToken(
+                "/fines/user/" + owner.getId() + "/unpaid",
+                officerToken)
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldReturnMyFines() throws Exception {
+
+        User owner = userRepository.findByUsername(USERNAME)
+                .orElseThrow();
+
+        User officer = userRepository.findByUsername(OFFICER_USERNAME)
+                .orElseThrow();
+
+        Vehicle vehicle = createVehicle(owner);
+
+        createFine(vehicle, owner, officer);
+
+        getJsonWithToken("/fines/my", userToken)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.message",
+                        is("My fines retrieved successfully")))
+                .andExpect(jsonPath("$.data.length()", is(1)));
+    }
+
+    @Test
+    void shouldFailGetMyFinesWithoutAuthentication() throws Exception {
+
+        mockMvc.perform(get("/fines/my"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldReturnMyUnpaidFines() throws Exception {
+
+        User owner = userRepository.findByUsername(USERNAME)
+                .orElseThrow();
+
+        User officer = userRepository.findByUsername(OFFICER_USERNAME)
+                .orElseThrow();
+
+        Vehicle vehicle = createVehicle(owner);
+
+        Fine fine = createFine(vehicle, owner, officer);
+        fine.setPaymentStatus("PAID");
+        fineRepository.save(fine);
+
+        createFine(vehicle, owner, officer);
+
+        getJsonWithToken("/fines/my/unpaid", userToken)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.message",
+                        is("My unpaid fines retrieved successfully")))
+                .andExpect(jsonPath("$.data.length()", is(1)));
+    }
+
+    @Test
+    void shouldFailGetMyUnpaidFinesWithoutAuthentication() throws Exception {
+
+        mockMvc.perform(get("/fines/my/unpaid"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
