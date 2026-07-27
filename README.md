@@ -355,9 +355,9 @@ PUT     /api/notifications/read
 ## Clone Repository
 
 ```bash
-git clone https://github.com/Basem-Emad/vehicle-registration-licensing-system.git
+git clone https://github.com/Basem-Emad/vehicle-registration-system.git
 
-cd vehicle-registration-licensing-system
+cd vehicle-registration-system
 ```
 
 ---
